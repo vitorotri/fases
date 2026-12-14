@@ -428,6 +428,7 @@ class _Canvas(QWidget):
         self._hover = None           # world (x,y) under cursor, for the readout
         self._prop_foot = []         # read-only top-down prop outlines (from gui), [[(x,y),...], ...]
         self._shadow = None          # read-only top view of the loaded 3D scene: (fill path, edge path, bbox)
+        self._pts_ref = ([], [])     # read-only sources / receivers from gui: ([(x, y, label)], [(x, y, label)])
         self._tool = "free"          # free | rect | ellipse | measure | select | cut
         self._draw_drag = None       # [(x0,y0),(x1,y1)] world bbox while dragging a rect/ellipse
         self._tool_drag = None       # active measure/select/cut drag [(x0,y0),(x1,y1)]
@@ -704,6 +705,12 @@ class _Canvas(QWidget):
     def set_prop_footprints(self, polys):
         """Read-only top-down outlines of the 3D props (from gui), drawn under the sketch."""
         self._prop_foot = polys or []
+        self.update()
+
+    def set_points(self, sources, receivers):
+        """Read-only sources and receivers (world x, y, label) from gui, drawn on top so distances to the
+        drawn surfaces can be measured. Not editable: no picking, no dragging."""
+        self._pts_ref = (list(sources or []), list(receivers or []))
         self.update()
 
     def set_scene_shadow(self, tris_xy, segs):
@@ -1053,6 +1060,13 @@ class _Canvas(QWidget):
             for poly in self._prop_foot:
                 if len(poly) >= 2:
                     qp.drawPolygon(QPolygonF([self._w2s(x, y) for x, y in poly]))
+        for pts, col in zip(self._pts_ref, (QColor("#8a82ff"), QColor("#fc764e"))):   # sources / receivers
+            qp.setPen(QPen(QColor("#1a1d23"), 1)); qp.setBrush(QBrush(col))
+            for x, y, label in pts:
+                c = self._w2s(x, y)
+                qp.drawEllipse(c, 5, 5)                            # constant size on screen at any zoom
+                qp.setPen(col); qp.drawText(int(c.x()) + 7, int(c.y()) - 6, label)
+                qp.setPen(QPen(QColor("#1a1d23"), 1))
         if self._draw_drag is not None:                            # live rect/ellipse preview
             a = self._w2s(*self._draw_drag[0]); b = self._w2s(*self._draw_drag[1])
             qp.setPen(QPen(QColor("#7c5cfc"), 2, Qt.PenStyle.DashLine)); qp.setBrush(Qt.BrushStyle.NoBrush)

@@ -7588,6 +7588,7 @@ class MainWindow(QMainWindow):
         if self._gl._grid_h > 0:                   # background grid = solver grid spacing h
             self._sketch.canvas.h = self._gl._grid_h
         self._sketch.canvas.set_prop_footprints(self._prop_footprints())   # top-down prop outlines
+        self._sketch_points()                      # sources / receivers as read-only markers
         if not self._sketch.canvas.shapes:         # empty -> restore this project's saved sketch
             self._load_sketch_json()
         self._sketch.show(); self._sketch.raise_(); self._sketch.activateWindow()
@@ -10864,6 +10865,19 @@ class MainWindow(QMainWindow):
         self._gl.set_receivers([(p[0],p[1],p[2]) for p in self._rec_tbl.get_points()],
                                self._rec_tbl.get_active())
         self._gl.clear_animation()   # source SPL/pos changed -> rebuild the particle sim on next play
+        self._sketch_points()
+
+    def _sketch_points(self):
+        """Active sources / receivers (3D view coordinates, = the sketch's scene shadow) into the open
+        sketch as read-only markers, labelled with their table names (else S1.., R1..)."""
+        sk = getattr(self, "_sketch", None)
+        if sk is None:
+            return
+        def marks(kind, pts, names, tag):
+            return [(float(p[0]), float(p[1]), names[i] if i < len(names) and names[i] else f"{tag}{i + 1}")
+                    for i, p in enumerate(pts) if self._gl._pt_on(kind, i)]
+        sk.canvas.set_points(marks("source", self._gl._sources, self._src_tbl.get_names(), "S"),
+                             marks("receiver", self._gl._receivers, self._rec_tbl.get_names(), "R"))
 
     def _wave_sig_path(self):
         return os.path.join(self._proj_root, "output", ".wave_sig") if self._proj_root else None
